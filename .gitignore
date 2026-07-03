@@ -1,0 +1,21 @@
+# Maven
+target/
+*.some-ext-that-is-temp
+
+# Environment variables
+.env
+
+# IDEs and editors
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS files
+Thumbs.db
+db.properties
+.DS_Store
+
+# Coverage
+coverage/

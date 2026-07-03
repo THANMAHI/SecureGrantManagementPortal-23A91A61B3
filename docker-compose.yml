@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: grant_db
+    environment:
+      POSTGRES_DB: grantportal
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d grantportal"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - grant_network
+
+  cache:
+    image: redis:7-alpine
+    container_name: grant_cache
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - grant_network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: grant_app
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/grantportal
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres
+      - SPRING_REDIS_HOST=cache
+      - SPRING_REDIS_PORT=6379
+      - JWT_SECRET=dGhpcy1pcy1hLXNlY3JldC1rZXktZm9yLWp3dC1zaWduaW5nLXBsZWFzZS1jaGFuZ2UtaXQtaW4tcHJvZHVjdGlvbg==
+      - JWT_EXPIRATION_MS=86400000
+      - OAUTH_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+      - OAUTH_CLIENT_SECRET=your-google-client-secret
+      - OAUTH_REDIRECT_URI=http://localhost:8080/api/auth/google/callback
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/api/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - grant_network
+
+volumes:
+  pgdata:
+
+networks:
+  grant_network:
+    driver: bridge
